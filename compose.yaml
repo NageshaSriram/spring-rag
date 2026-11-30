@@ -1,0 +1,46 @@
+name: spring-rag-lab
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_CONTEXT_LENGTH: "4096"
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    volumes:
+      - models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  db:
+    image: pgvector/pgvector:0.8.7-pg19-trixie
+    environment:
+      POSTGRES_DB: rag
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: local-tutorial
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      LAB_PDF: ${LAB_PDF:-boot-lab.pdf}
+      CHAT_MODEL: ${CHAT_MODEL:-ministral-3:3b}
+    volumes:
+      - ./documents:/documents:ro
+    depends_on:
+      ollama:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+volumes:
+  models:
+  pgdata:
